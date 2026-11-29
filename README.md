@@ -2,14 +2,12 @@
 
 A small Windows app that shows on your Discord profile that you are playing
 **GTA VI** through the **VIctory** compatibility layer — with the game build,
-the engine and launcher versions, your total playtime, the GTA VI icon and two
-buttons.
+the engine and launcher versions, the GTA VI icon and two buttons.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [GTA VI]  Playing GTA VI · Build 1.0.2.1                     │
 │           Engine VIctory · Launcher AconteseNvidia 0.2.4.0   │
-│           12h 34m playtime                                   │
 │           a few seconds ago                                  │
 │ [ Engine — VIctory ]  [ Launcher — AconteseNvidia ]          │
 └──────────────────────────────────────────────────────────────┘
@@ -21,10 +19,10 @@ buttons.
   themselves.
 - **Real versions** — build from your game folder, launcher version from its
   executable.
-- **Playtime** — accumulated locally across sessions.
 - **Cleans up** — the presence disappears when you stop playing.
 - **Single instance** — safe to launch twice, only one copy runs.
-- **Optional autostart** — starts with Windows.
+- **Lives with your launcher** — installed inside the launcher folder, no
+  desktop icon, no Windows startup entry.
 - **No dependencies** — standard library only; the installer needs no Python.
 
 ## Install
@@ -33,18 +31,36 @@ buttons.
    [Releases](../../releases) page.
 2. Run it. If Windows SmartScreen appears, click **More info → Run anyway**
    (the build is not code-signed).
-3. Keep **Start with Windows** checked if you want it to run automatically.
-4. Finish. The app starts in the background and waits for the game.
+3. Select the folder that contains `AconteseNvidia.exe` or `ScarlettPort.exe`.
+   Setup looks for it in your usual folders and fills the field for you.
+4. Finish.
 
-Then launch GTA VI normally through **AconteseNvidia** or **ScarlettPort**.
-The card appears within a few seconds and disappears when you close the game.
+Setup only copies the files into a `gta6-rpc` subfolder of the launcher and
+adds one shortcut there:
 
-To uninstall, use *Settings → Apps → GTA VI Rich Presence → Uninstall*. Your
-playtime file is left in `%LOCALAPPDATA%\GTA6RPC` and can be deleted manually.
+```
+<launcher folder>\
+├─ AconteseNvidia.exe
+├─ gta6-rpc\
+│  ├─ gta6-rpc.exe
+│  ├─ config.json
+│  └─ start-with-rpc.vbs
+└─ Play GTA VI (Rich Presence).lnk
+```
+
+To play, open the launcher folder and double-click
+**Play GTA VI (Rich Presence)** (the shortcut name follows the installer
+language). It starts the Rich Presence hidden and then the launcher, so the
+card appears as soon as the game is up and disappears when you close it.
+Opening the launcher executable directly still plays the game, but without the
+card.
+
+To uninstall, use *Settings → Apps → GTA VI Rich Presence → Uninstall*. The
+`gta6-rpc` folder inside the launcher is removed; your log and state files are
+left in `%LOCALAPPDATA%\GTA6RPC` and can be deleted manually.
 
 The app runs in the background without a window or tray icon. To stop it
-temporarily, end `gta6-rpc.exe` in Task Manager; it starts again on the next
-logon if the autostart option is enabled.
+temporarily, end `gta6-rpc.exe` in Task Manager.
 
 > **Requires the Discord desktop app.** The browser version does not expose
 > Rich Presence. Make sure *Settings → Activity Privacy → Show current activity
@@ -57,10 +73,9 @@ logon if the autostart option is enabled.
 2. It derives the game build from the versioned game folder or from the
    launcher's `*.toml` (`game_dir = '...\GTA6.Xbox.v1.0.2.1'`), and reads the
    launcher version from its `.exe`.
-3. Playtime is accumulated in `%LOCALAPPDATA%\GTA6RPC\state.json`.
-4. The activity is published over Discord's local IPC pipe, only when the text
+3. The activity is published over Discord's local IPC pipe, only when the text
    changes (Discord allows about 5 updates per 20 seconds).
-5. When both the game and the launcher are closed, the presence is cleared.
+4. When both the game and the launcher are closed, the presence is cleared.
 
 The launcher exits when the game starts, so the app remembers the last launcher
 it saw and keeps showing its name, version and button during the session.
@@ -70,7 +85,7 @@ it saw and keeps showing its name, version and button during the session.
 The installer writes `config.json` next to the executable:
 
 ```
-%LOCALAPPDATA%\Programs\GTA6RPC\config.json
+<launcher folder>\gta6-rpc\config.json
 ```
 
 It works as-is for the common setup. Edit it to change texts, buttons or
@@ -88,7 +103,7 @@ detection:
 | `large_text` | Tooltip of the large image. |
 | `buttons` | Up to two custom buttons; when empty, engine + launcher are used. |
 | `versions.game_build` | How the game build is found. |
-| `texts` | Card texts; placeholders `{build}`, `{engine}`, `{launcher}`, `{total}`. |
+| `texts` | Card texts; placeholders `{build}`, `{engine}`, `{launcher}`. |
 | `idle.mode` | `clear` hides the card when idle; `idle` shows a waiting card. |
 
 ### Version sources
@@ -147,12 +162,13 @@ Maximum 2 buttons, label up to 32 characters, `http(s)` URL only.
 | Card appears but without the image | The Discord application must have an asset named exactly `gta6` (Rich Presence → Art Assets). The release build expects that name. |
 | Nothing appears | Discord desktop must be open and logged in; check *Activity Privacy*; start the game after the app. |
 | Nothing detected | Check `%LOCALAPPDATA%\GTA6RPC\rpc.log`; when running from source, `python gta6_rpc.py --list-processes` shows the executable names to add to `processes`. |
-| Two copies in Task Manager | Normal for a one-file PyInstaller build: one process extracts, the other runs. The single-instance mutex prevents real duplicates. |
+| Two copies in Task Manager | Only with the old one-file build; the current build uses a single process. |
 | SmartScreen warning | Expected for unsigned executables: *More info → Run anyway*. |
 | Antivirus flags the exe | Common false positive with PyInstaller. Build from source if you prefer. |
 
 Logs: `%LOCALAPPDATA%\GTA6RPC\rpc.log`
-Playtime: `%LOCALAPPDATA%\GTA6RPC\state.json` (delete it to reset).
+State: `%LOCALAPPDATA%\GTA6RPC\state.json` stores the last launcher seen (safe
+to delete).
 
 ## Build from source
 

@@ -5,7 +5,7 @@ Publishes a Discord Rich Presence card while GTA VI is running through the
 VIctory compatibility layer:
 
     Playing GTA VI · Build 1.0.2.1
-    Engine VIctory · Launcher AconteseNvidia 0.2.4.0 · 12h 34m playtime
+    Engine VIctory · Launcher AconteseNvidia 0.2.4.0
 
 with the GTA VI icon and two buttons pointing at the engine and launcher
 repositories. Standard library only.
@@ -48,7 +48,7 @@ APP_NAME = "GTA VI Rich Presence"
 APP_VERSION = "1.0.0"
 
 if getattr(sys, "frozen", False):
-    # PyInstaller onefile: __file__ lives in a temporary extraction dir.
+    # PyInstaller bundle: __file__ points inside the bundle, the exe is here.
     SCRIPT_DIR = os.path.dirname(os.path.abspath(sys.executable))
 else:
     SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -99,7 +99,6 @@ DEFAULTS = {
         "build": "Build {build}",
         "engine": "Engine {engine}",
         "launcher": "Launcher {launcher}",
-        "total": "{total} playtime",
     },
     "idle": {"mode": "clear", "details": "Not playing", "state": "Waiting for GTA VI"},
     "state_file": "%LOCALAPPDATA%/GTA6RPC/state.json",
@@ -202,20 +201,6 @@ def clip(text, limit=MAX_TEXT):
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "…"
-
-
-def fmt_duration(seconds):
-    seconds = int(max(0, seconds))
-    days, seconds = divmod(seconds, 86400)
-    hours, seconds = divmod(seconds, 3600)
-    minutes, seconds = divmod(seconds, 60)
-    if days:
-        return "%dd %dh" % (days, hours)
-    if hours:
-        return "%dh %02dm" % (hours, minutes)
-    if minutes:
-        return "%dm %02ds" % (minutes, seconds)
-    return "%ds" % seconds
 
 
 def deep_merge(base, extra):
@@ -530,13 +515,11 @@ def resolve_version(spec, image_path=""):
 
 
 # --------------------------------------------------------------------------- #
-# local state (playtime + last launcher seen)
+# local state (last launcher seen)
 # --------------------------------------------------------------------------- #
 class LocalState:
     def __init__(self, path):
         self.path = path
-        self.total = 0.0
-        self.sessions = 0
         self.last_launcher = ""
         self.last_launcher_version = ""
         self.dirty = False
@@ -547,17 +530,10 @@ class LocalState:
         try:
             with open(self.path, encoding="utf-8") as fh:
                 data = json.load(fh)
-            self.total = float(data.get("total_seconds") or 0)
-            self.sessions = int(data.get("sessions") or 0)
             self.last_launcher = str(data.get("last_launcher") or "")
             self.last_launcher_version = str(data.get("last_launcher_version") or "")
         except (OSError, ValueError, TypeError):
             pass
-
-    def add(self, seconds):
-        if seconds > 0:
-            self.total += seconds
-            self.dirty = True
 
     def maybe_save(self, now):
         if self.dirty and now - self._last_save >= 30:
@@ -571,8 +547,6 @@ class LocalState:
             with open(temp, "w", encoding="utf-8") as fh:
                 json.dump(
                     {
-                        "total_seconds": round(self.total, 1),
-                        "sessions": self.sessions,
                         "last_launcher": self.last_launcher,
                         "last_launcher_version": self.last_launcher_version,
                         "saved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -604,7 +578,6 @@ class PresenceApp:
         self.last_connect_attempt = 0.0
         self.last_reported_error = None
         self._version_cache = {}
-        self._last_tick = time.time()
 
     # -- versions ----------------------------------------------------------
     def version(self, spec, now, image_path=""):
@@ -695,10 +668,7 @@ class PresenceApp:
         if launcher_name:
             label = launcher_name + (" " + launcher_version if launcher_version else "")
             state_parts.append(texts["launcher"].format(launcher=label))
-        if playing:
-            if self.state.total >= 60:
-                state_parts.append(texts["total"].format(total=fmt_duration(self.state.total)))
-        else:
+        if not playing:
             state_parts.append(texts["waiting"])
 
         activity = {"details": clip(" · ".join(part for part in details if part))}
@@ -770,8 +740,6 @@ class PresenceApp:
     # -- loop --------------------------------------------------------------
     def tick(self):
         now = time.time()
-        delta = max(0.0, now - self._last_tick)
-        self._last_tick = now
 
         processes = snapshot_processes()
         own_name = os.path.basename(sys.executable)
@@ -809,11 +777,8 @@ class PresenceApp:
             self.launcher_start = None
 
         if playing:
-            self.state.add(min(delta, self.config["poll_seconds"] * 3 + 1))
             if not self.playing:
                 self.session_start = now
-                self.state.sessions += 1
-                self.state.dirty = True
                 log("GTA VI started (%s)" % game)
         else:
             self.session_start = None

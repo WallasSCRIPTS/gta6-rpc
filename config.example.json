@@ -48,8 +48,7 @@
     "waiting": "Waiting for the game",
     "build": "Build {build}",
     "engine": "Engine {engine}",
-    "launcher": "Launcher {launcher}",
-    "total": "{total} playtime"
+    "launcher": "Launcher {launcher}"
   },
 
   "idle": {

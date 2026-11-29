@@ -1,0 +1,17 @@
+# local secrets and build output
+.appid
+build_info.py
+config.json
+
+# python
+__pycache__/
+*.py[cod]
+
+# pyinstaller
+build/
+dist/
+*.spec
+
+# installer output
+release/
+installer/Output/

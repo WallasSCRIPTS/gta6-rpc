@@ -1,0 +1,60 @@
+{
+  "client_id": "",
+
+  "poll_seconds": 5,
+  "update_seconds": 20,
+
+  "processes": [
+    "victory.exe",
+    "game_scarlett_master.exe"
+  ],
+
+  "project": {
+    "engine": {
+      "name": "VIctory",
+      "url": "https://github.com/trustno1-coder/VIctory-NVIDIA",
+      "version": { "type": "static", "value": "" }
+    },
+    "launchers": [
+      {
+        "name": "AconteseNvidia",
+        "url": "https://github.com/Rafa23xz/AconteseNvidia",
+        "processes": ["AconteseNvidia.exe"],
+        "version": { "type": "process" }
+      },
+      {
+        "name": "ScarlettPort",
+        "url": "https://github.com/ZigZagBoi1/ScarlettPort",
+        "processes": ["ScarlettPort.exe", "*scarlett*port*.exe"],
+        "version": { "type": "process" }
+      }
+    ]
+  },
+
+  "large_image": "gta6",
+  "large_text": "GTA VI",
+  "small_image": "",
+  "small_text": "",
+
+  "buttons": [],
+
+  "versions": {
+    "game_build": { "type": "auto" }
+  },
+
+  "texts": {
+    "playing": "Playing GTA VI",
+    "launcher_open": "Launcher open",
+    "waiting": "Waiting for the game",
+    "build": "Build {build}",
+    "engine": "Engine {engine}",
+    "launcher": "Launcher {launcher}",
+    "total": "{total} playtime"
+  },
+
+  "idle": {
+    "mode": "clear",
+    "details": "Not playing",
+    "state": "Waiting for GTA VI"
+  }
+}

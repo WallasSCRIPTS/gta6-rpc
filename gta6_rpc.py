@@ -45,7 +45,7 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
 APP_NAME = "GTA VI Rich Presence"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 
 if getattr(sys, "frozen", False):
     # PyInstaller bundle: __file__ points inside the bundle, the exe is here.
@@ -874,7 +874,42 @@ class PresenceApp:
 # --------------------------------------------------------------------------- #
 # single instance
 # --------------------------------------------------------------------------- #
+MUTEX_NAME = "Local\\GTA6RPC-single-instance"
+STOP_EVENT_NAME = "Local\\GTA6RPC-stop"
+ERROR_ALREADY_EXISTS = 183
+SYNCHRONIZE = 0x00100000
+EVENT_MODIFY_STATE = 0x0002
+
 _instance_handle = None
+_stop_event = None
+
+
+def _kernel32():
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [
+        ctypes.c_void_p,
+        wintypes.BOOL,
+        wintypes.LPCWSTR,
+    ]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.OpenMutexW.restype = wintypes.HANDLE
+    kernel32.CreateEventW.argtypes = [
+        ctypes.c_void_p,
+        wintypes.BOOL,
+        wintypes.BOOL,
+        wintypes.LPCWSTR,
+    ]
+    kernel32.CreateEventW.restype = wintypes.HANDLE
+    kernel32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.OpenEventW.restype = wintypes.HANDLE
+    kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+    kernel32.SetEvent.restype = wintypes.BOOL
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    return kernel32
 
 
 def already_running():
@@ -883,23 +918,62 @@ def already_running():
     if sys.platform != "win32":
         return False
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateMutexW.argtypes = [
-        ctypes.c_void_p,
-        wintypes.BOOL,
-        wintypes.LPCWSTR,
-    ]
-    kernel32.CreateMutexW.restype = wintypes.HANDLE
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-
-    handle = kernel32.CreateMutexW(None, False, "Local\\GTA6RPC-single-instance")
+    kernel32 = _kernel32()
+    handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
     if not handle:
         return False
-    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+    if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
         kernel32.CloseHandle(handle)
         return True
     _instance_handle = handle
     return False
+
+
+def instance_exists():
+    """True when any copy of the app owns the single-instance mutex."""
+    if sys.platform != "win32":
+        return False
+    kernel32 = _kernel32()
+    handle = kernel32.OpenMutexW(SYNCHRONIZE, False, MUTEX_NAME)
+    if not handle:
+        return False
+    kernel32.CloseHandle(handle)
+    return True
+
+
+def create_stop_event():
+    """Event used by `--stop` so the installer can close a running copy."""
+    global _stop_event
+    if sys.platform != "win32":
+        return
+    _stop_event = _kernel32().CreateEventW(None, True, False, STOP_EVENT_NAME)
+
+
+def stop_requested():
+    if sys.platform != "win32" or not _stop_event:
+        return False
+    return _kernel32().WaitForSingleObject(_stop_event, 0) == 0
+
+
+def request_stop(timeout=6.0):
+    """Ask a running copy to quit; True when no copy is left running."""
+    if sys.platform != "win32":
+        return True
+    if not instance_exists():
+        return True
+
+    kernel32 = _kernel32()
+    event = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, STOP_EVENT_NAME)
+    if event:
+        kernel32.SetEvent(event)
+        kernel32.CloseHandle(event)
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not instance_exists():
+            return True
+        time.sleep(0.2)
+    return not instance_exists()
 
 
 # --------------------------------------------------------------------------- #
@@ -921,6 +995,9 @@ def parse_args(argv):
         "--dry-run", action="store_true", help="print the payload without talking to Discord"
     )
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
+    parser.add_argument(
+        "--stop", action="store_true", help="ask a running copy to quit and exit"
+    )
     parser.add_argument(
         "--list-processes", action="store_true", help="list running executables and exit"
     )
@@ -956,6 +1033,11 @@ def main(argv=None):
         names = sorted({name for name, _pid in snapshot_processes() if name})
         emit("\n".join(names))
         return 0
+
+    if args.stop:
+        stopped = request_stop()
+        log("stop requested" if stopped else "no running instance to stop")
+        return 0 if stopped else 1
 
     config_path = find_config(args.config)
     try:
@@ -1011,7 +1093,11 @@ def main(argv=None):
         ))
 
     try:
+        create_stop_event()
         while True:
+            if stop_requested():
+                log("stop requested; exiting")
+                break
             app.tick()
             if args.once:
                 break

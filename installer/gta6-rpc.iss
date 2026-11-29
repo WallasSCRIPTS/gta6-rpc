@@ -7,7 +7,7 @@
 ; Build the app first (build-exe.bat), then compile with ISCC.exe.
 
 #define AppName "GTA VI Rich Presence"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppPublisher "GTA VI Rich Presence contributors"
 #define AppExe "gta6-rpc.exe"
 #define AppId "{{01DF51C2-C0E3-473F-905C-5F86C39E95C2}"
@@ -67,6 +67,34 @@ Type: filesandordirs; Name: "{app}\gta6-rpc"
 [Code]
 var
   FoundLauncherDir: String;
+
+procedure StopRunningCopy;
+var
+  Exe: String;
+  ResultCode: Integer;
+begin
+  Exe := ExpandConstant('{app}\gta6-rpc\{#AppExe}');
+  if FileExists(Exe) then
+    Exec(Exe, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+  else
+    ResultCode := 1;
+  { Older builds do not understand --stop. }
+  if ResultCode <> 0 then
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM {#AppExe} /F', '',
+         SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    StopRunningCopy;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    StopRunningCopy;
+end;
 
 function DirHasLauncher(const Dir: String): Boolean;
 begin

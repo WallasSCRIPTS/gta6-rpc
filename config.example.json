@@ -19,13 +19,13 @@
       {
         "name": "AconteseNvidia",
         "url": "https://github.com/Rafa23xz/AconteseNvidia",
-        "processes": ["AconteseNvidia.exe"],
+        "processes": ["AconteseNvidia.exe", "AconteseNvidia.gta6-rpc-original.exe"],
         "version": { "type": "process" }
       },
       {
         "name": "ScarlettPort",
         "url": "https://github.com/ZigZagBoi1/ScarlettPort",
-        "processes": ["ScarlettPort.exe", "*scarlett*port*.exe"],
+        "processes": ["ScarlettPort.exe", "ScarlettPort.gta6-rpc-original.exe", "*scarlett*port*.exe"],
         "version": { "type": "process" }
       }
     ]

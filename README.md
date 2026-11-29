@@ -21,43 +21,49 @@ the engine and launcher versions, the GTA VI icon and two buttons.
   executable.
 - **Cleans up** — the presence disappears when you stop playing.
 - **Single instance** — safe to launch twice, only one copy runs.
-- **Lives with your launcher** — installed inside the launcher folder, no
-  desktop icon, no Windows startup entry.
+- **Starts with the launcher** — opening the usual launcher executable starts
+  Rich Presence first. No extra shortcut or Windows startup entry.
 - **No dependencies** — standard library only; the installer needs no Python.
 
 ## Install
 
 1. Download `GTA6-RPC-Setup-<version>.exe` from the
    [Releases](../../releases) page.
-2. Run it. If Windows SmartScreen appears, click **More info → Run anyway**
-   (the build is not code-signed).
+2. Run it. The build is not code-signed; Windows may display a SmartScreen
+   warning. Check the source and publisher before proceeding.
 3. Select the folder that contains `AconteseNvidia.exe` or `ScarlettPort.exe`.
    Setup looks for it in your usual folders and fills the field for you.
 4. Finish.
 
-Setup only copies the files into a `gta6-rpc` subfolder of the launcher and
-adds one shortcut there:
+Setup backs up the original launcher executable, installs a small native
+wrapper under its usual name, and puts Rich Presence in a `gta6-rpc` subfolder:
 
 ```
 <launcher folder>\
-├─ AconteseNvidia.exe
+├─ AconteseNvidia.exe                   (wrapper)
+├─ AconteseNvidia.gta6-rpc-original.exe (original launcher)
 ├─ gta6-rpc\
 │  ├─ gta6-rpc.exe
 │  ├─ config.json
-│  └─ start-with-rpc.vbs
-└─ Play GTA VI (Rich Presence).lnk
+│  └─ launcher-wrapper.exe
 ```
 
-To play, open the launcher folder and double-click
-**Play GTA VI (Rich Presence)** (the shortcut name follows the installer
-language). It starts the Rich Presence hidden and then the launcher, so the
-card appears as soon as the game is up and disappears when you close it.
-Opening the launcher executable directly still plays the game, but without the
-card.
+Open **AconteseNvidia.exe** or **ScarlettPort.exe** as usual (including existing
+shortcuts to that path). The wrapper starts Rich Presence hidden and then runs
+the backed-up original launcher. There is no separate shortcut to open.
+The installer targets one selected launcher folder at a time. Other launcher
+executables are not supported automatically.
 
 To uninstall, use *Settings → Apps → GTA VI Rich Presence → Uninstall*. The
-`gta6-rpc` folder inside the launcher is removed; your log and state files are
-left in `%LOCALAPPDATA%\GTA6RPC` and can be deleted manually.
+original launcher executable is restored under its usual name. The `gta6-rpc`
+folder is removed; logs and state files remain in `%LOCALAPPDATA%\GTA6RPC`.
+
+**Launcher updates:** Some launchers replace their own executable when
+updating. If an update overwrites the wrapper, uninstall Rich Presence before
+reinstalling it. The uninstaller will not replace a modified launcher with an
+older backup; it leaves both files for you to review. Keep the
+`.gta6-rpc-original.exe` backup until you have verified which launcher version
+you want to keep.
 
 The app runs in the background without a window or tray icon. To stop it
 temporarily, end `gta6-rpc.exe` in Task Manager.
@@ -163,7 +169,7 @@ Maximum 2 buttons, label up to 32 characters, `http(s)` URL only.
 | Nothing appears | Discord desktop must be open and logged in; check *Activity Privacy*; start the game after the app. |
 | Nothing detected | Check `%LOCALAPPDATA%\GTA6RPC\rpc.log`; when running from source, `python gta6_rpc.py --list-processes` shows the executable names to add to `processes`. |
 | Two copies in Task Manager | Only with the old one-file build; the current build uses a single process. |
-| SmartScreen warning | Expected for unsigned executables: *More info → Run anyway*. |
+| SmartScreen warning | The installer is unsigned. Review the source before deciding whether to run it. |
 | Antivirus flags the exe | Common false positive with PyInstaller. Build from source if you prefer. |
 
 Logs: `%LOCALAPPDATA%\GTA6RPC\rpc.log`
@@ -195,7 +201,9 @@ or set `GTA6_RPC_CLIENT_ID` before running `build-exe.bat`. The ID is written
 to a gitignored `build_info.py` and ends up only inside the executable; it is
 not part of the repository or the documentation.
 
-The installer is built with [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+The native launcher wrapper also needs GCC (for example MSYS2 UCRT64).
+Build both the app and wrapper with `build-exe.bat`, then build the installer
+with [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```bat
 ISCC installer\gta6-rpc.iss

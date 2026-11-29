@@ -45,7 +45,7 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
 APP_NAME = "GTA VI Rich Presence"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 
 if getattr(sys, "frozen", False):
     # PyInstaller bundle: __file__ points inside the bundle, the exe is here.
@@ -73,13 +73,13 @@ DEFAULTS = {
             {
                 "name": "AconteseNvidia",
                 "url": "https://github.com/Rafa23xz/AconteseNvidia",
-                "processes": ["AconteseNvidia.exe"],
+                "processes": ["AconteseNvidia.exe", "AconteseNvidia.gta6-rpc-original.exe"],
                 "version": {"type": "process"},
             },
             {
                 "name": "ScarlettPort",
                 "url": "https://github.com/ZigZagBoi1/ScarlettPort",
-                "processes": ["ScarlettPort.exe", "*scarlett*port*.exe"],
+                "processes": ["ScarlettPort.exe", "ScarlettPort.gta6-rpc-original.exe", "*scarlett*port*.exe"],
                 "version": {"type": "process"},
             },
         ],
@@ -602,6 +602,20 @@ class PresenceApp:
     def launchers(self):
         return [entry for entry in (self.project.get("launchers") or []) if entry]
 
+    @staticmethod
+    def launcher_processes(entry):
+        patterns = list(entry.get("processes") or [])
+        # Existing user configs from before the wrapper was introduced must
+        # still detect the renamed, original launcher without being rewritten.
+        for name in ("AconteseNvidia", "ScarlettPort"):
+            if any(str(pattern).lower() == (name + ".exe").lower()
+                   for pattern in patterns):
+                backup = name + ".gta6-rpc-original.exe"
+                if not any(str(pattern).lower() == backup.lower()
+                           for pattern in patterns):
+                    patterns.append(backup)
+        return patterns
+
     def remembered_launcher(self):
         name = self.state.last_launcher
         if not name:
@@ -753,7 +767,7 @@ class PresenceApp:
         launcher_running = None
         launcher_path = ""
         for entry in self.launchers():
-            hit = find_process(processes, entry.get("processes"), (own_name,))
+            hit = find_process(processes, self.launcher_processes(entry), (own_name,))
             if hit:
                 launcher_running = entry
                 launcher_path = process_path(hit[1])
